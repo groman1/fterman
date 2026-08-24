@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <string.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -13,6 +14,7 @@
 #include "rawtui.h"
 #include "settings.h"
 #include "futils.h"
+#include "attrparse.h"
 
 #include <errno.h>
 #include "debug.h"
@@ -52,7 +54,8 @@
 
 int (*sortingfunction)(const struct dirent**, const struct dirent**);
 uint16_t maxx, maxy, pwdlenarr[WINDOWQTY];
-int8_t keepoldFile, sortingmethod, showsize, shortSize, searchtype, currentWindow;
+int8_t keepoldFile, sortingmethod, currentWindow;
+bool printFilePath, showsize, shortsize, searchtype;
 char pwdarr[WINDOWQTY][PATH_MAX+1], filterarr[WINDOWQTY][256], savedpwd[PATH_MAX+1], filecppwd[PATH_MAX+1];
 char *pathIdsarr[WINDOWQTY][PATH_MAX/4];
 uint16_t pathDeptharr[WINDOWQTY];
@@ -250,7 +253,7 @@ void printName(char *name, uint8_t fileSizeLen, uint16_t offset, uint8_t isasyml
 // Prints file size *size* at offset *offset*
 void printFileSize(uint64_t size, int offset)
 {
-	if (shortSize)
+	if (shortsize)
 	{
 		char buf[7];
 		shortenSize(size, buf);
@@ -652,6 +655,13 @@ entry_t *enterObject(entry_t *entries, int *entryID, int *qtyEntries, int *offse
 		deinit();
 		char args[PATH_MAX+1];
 		constructPath(entries[*entryID].name, args);
+		setcursor(1);
+		if (printFilePath)
+		{
+			deinit();
+			puts(args);
+			exit(0);
+		}
 		deinit();
 		pid_t pid = fork();
 
@@ -1057,16 +1067,33 @@ int main(int argc, char **argv)
 	currentWindow = 0;
 	sortingmethod = config.sortingmethod;
 	showsize = config.showsize;
-	shortSize = config.shortsize;
+	shortsize = config.shortsize;
 	searchtype = config.searchtype;
 	setSortingFunction();
 
+	if (containsArg(argc, argv, "-h")||containsArg(argc, argv, "-help"))
+	{
+		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\tdisplay this help message\n\t-p,\t-path\t\tprint path on exit\n\t-f,\t-fname\t\tprint path to filename and exit when file is opened\n", argv[0]);
+		return 0;
+	}
+	bool containsPath = containsArg(argc, argv, "-p"),
+		 containsFile = containsArg(argc, argv, "-f");
+
+	if (containsPath&&containsFile)
+	{
+		puts("Only either of -f and -p can be used");
+		return 1;
+	}
+	printFilePath = containsFile;
+
+	char *fnameArg = getPath(argc, argv);
+
 	pwd[0] = '/';
 
-	if (argc>1)
+	if (fnameArg)
 	{
 		struct stat tempstat;
-		realpath(argv[1], pwd+1);
+		realpath(fnameArg, pwd+1);
 		if (!stat(pwd, &tempstat)&&S_ISDIR(tempstat.st_mode))
 			pwdlen = strlen(pwd);
 		else
@@ -1269,7 +1296,7 @@ int main(int argc, char **argv)
 				regenerateentries;
 			}
 			showsize = config.showsize;
-			shortSize = config.shortsize;
+			shortsize = config.shortsize;
 			searchtype = config.searchtype;
 			clear();
 			drawPath();
@@ -1420,5 +1447,7 @@ int main(int argc, char **argv)
 	freeConfig();
 	setcursor(1);
 	deinit();
+	if (containsPath)
+		puts(pwd[1]?pwd+1:pwd);
 	return 0;
 }
