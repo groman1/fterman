@@ -8,6 +8,7 @@
 
 colorpair_t pairs[256];
 static struct termios originalterminal;
+static uint8_t hasInit;
 
 void initcolorpair(uint8_t id, uint8_t foreground, uint8_t background)
 {
@@ -16,27 +17,32 @@ void initcolorpair(uint8_t id, uint8_t foreground, uint8_t background)
 
 void init()
 {
+	if (hasInit) return;
 	tcgetattr(STDIN_FILENO, &originalterminal);
 	struct termios terminal = originalterminal;
 	cfmakeraw(&terminal);
 	tcsetattr(STDIN_FILENO, 0, &terminal);
 	initcolorpair(0, WHITE, BLACK);
 	write(STDOUT_FILENO, "\x1b[?1049h", 8); // alternative buffer
+	hasInit = 1;
 }
 
 void initinline()
 {
+	if (hasInit) return;
 	tcgetattr(STDIN_FILENO, &originalterminal);
 	struct termios terminal;
 	cfmakeraw(&terminal);
 	tcsetattr(STDIN_FILENO, 0, &terminal);
 	initcolorpair(0, WHITE, BLACK);
+	hasInit = 1;
 }
 
 void deinit()
 {
 	tcsetattr(STDIN_FILENO, 0, &originalterminal);
 	write(STDOUT_FILENO, "\x1b[?1049l", 8);
+	hasInit = 0;
 }
 
 

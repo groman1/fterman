@@ -1073,7 +1073,7 @@ int main(int argc, char **argv)
 
 	if (containsArg(argc, argv, "-h"))
 	{
-		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\tdisplay this help message\n\t-p,\t-path\t\tprint path on exit\n\t-f,\t-fname\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tForce config regeneration\n", argv[0]);
+		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\t\tdisplay this help message\n\t-p,\t-path\t\t\tprint path on exit\n\t-f,\t-fname\t\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tforce config regeneration\n", argv[0]);
 		return 0;
 	}
 	bool containsPath = containsArg(argc, argv, "-p"),

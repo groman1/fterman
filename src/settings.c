@@ -279,7 +279,7 @@ xml *getDefaultConfig(uint8_t defconfigId)
 
 	xml *doc = initEmptyXML();
 	xmlTag tag;
-	char buf[3];
+	char buf[4];
 
 	for (uint8_t i = 0; i<27; ++i)
 	{
@@ -336,14 +336,22 @@ struct config_s loadConfig(uint8_t forceRegen)
 	if (!configFile)
 	{
 defaultconfig:
-		// TODO add option to open settings
-		puts("Select the config layout:\n1:\tDefault (similar to layouts in GUI file managers)\n2:\tInspired by VI");
+		puts("Select the config layout:\n1:\tDefault (similar to layouts in GUI file managers)\n2:\tInspired by VI\n3:\tOpen settings");
 		char res = getchar();
 		if (res=='2')
 			config = getDefaultConfig(1);
 		else
 			config = getDefaultConfig(0);
 		saveConfig();
+		if (res=='3')
+		{
+			init();
+			getTermXY(&maxy, &maxx);
+			setcursor(0);
+			for (int i = 1; i<=5; ++i)
+				updatecolorpair(i);
+			return openSettings();
+		}
 		goto parseconfig;
 	}
 
@@ -417,7 +425,7 @@ void drawSettings()
 
 	clear();
 
-	for (int i = offset; i<24&&(i-offset<=maxy); ++i)
+	for (int i = offset; i<25&&(i-offset<=maxy); ++i)
 	{
 		if (i==currLine) wrattr(REVERSE);
 		if (selected)
@@ -546,7 +554,7 @@ struct config_s openSettings()
 						highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
 						break;
 					}
-					case 21: // entry types for colors
+					case 22: // entry types for colors
 					{
 						if (currentrytype==4) currentrytype = -1;
 						++currentrytype;
@@ -554,18 +562,18 @@ struct config_s openSettings()
 						highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 22: // foreground
+					case 23: // foreground
 					{
-						getXMLString(config, 21+currentrytype)[0] -= 8*(getXMLString(config, 21+currentrytype)[0]==55);
-						++getXMLString(config, 21+currentrytype)[0];
+						getXMLString(config, 22+currentrytype)[0] -= 8*(getXMLString(config, 22+currentrytype)[0]==55);
+						++(getXMLString(config, 22+currentrytype)[0]);
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-1, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 23: // background
+					case 24: // background
 					{
-						getXMLString(config, 21+currentrytype)[1] -= 8*(getXMLString(config, 21+currentrytype)[1]==55);
-						++getXMLString(config, 21+currentrytype)[1];
+						getXMLString(config, 22+currentrytype)[1] -= 8*(getXMLString(config, 22+currentrytype)[1]==55);
+						++(getXMLString(config, 22+currentrytype)[1]);
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-2, entrytypes[currentrytype], currentrytype+1);
 						break;
@@ -585,7 +593,7 @@ struct config_s openSettings()
 						highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
 						break;
 					}
-					case 21: // color preview
+					case 22: // color preview
 					{
 						if (currentrytype==0) currentrytype = 5;
 						--currentrytype;
@@ -593,18 +601,18 @@ struct config_s openSettings()
 						highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 22: // foreground
+					case 23: // foreground
 					{
-						if (getXMLString(config, 21+currentrytype)[0]==48) getXMLString(config, 21+currentrytype)[0] = 56;
-						--getXMLString(config, 21+currentrytype)[0];
+						if (getXMLString(config, 22+currentrytype)[0]==48) getXMLString(config, 22+currentrytype)[0] = 56;
+						--(getXMLString(config, 22+currentrytype)[0]);
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-1, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 23: // background
+					case 24: // background
 					{
-						if (getXMLString(config, 21+currentrytype)[1]==48) getXMLString(config, 21+currentrytype)[1] = 56;
-						--getXMLString(config, 21+currentrytype)[1];
+						if (getXMLString(config, 22+currentrytype)[1]==48) getXMLString(config, 22+currentrytype)[1] = 56;
+						--(getXMLString(config, 22+currentrytype)[1]);
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-2, entrytypes[currentrytype], currentrytype+1);
 						break;
@@ -615,7 +623,7 @@ struct config_s openSettings()
 			}
 			case 189: //down
 			{	
-				if (currLine<23)
+				if (currLine<24)
 				{
 					switch (currLine)
 					{
@@ -676,7 +684,7 @@ struct config_s openSettings()
 							break;
 						}
 					}
-					if (currLine-offset>=maxy&&currLine<23)
+					if (currLine-offset>=maxy&&currLine<24)
 					{
 						++offset;
 						drawSettings();
