@@ -5,41 +5,43 @@
 #include "rawtui.h"
 #include "settings.h"
 
-const char *defaultconfigstring = "<option for=\"goUp\">188</option>\n\
-<option for=\"goDown\">189</option>\n\
-<option for=\"goUpLong\">186</option>\n\
-<option for=\"goDownLong\">187</option>\n\
-<option for=\"goFwd\">190</option>\n\
-<option for=\"editfile\">171</option>\n\
-<option for=\"deletefile\">183</option>\n\
-<option for=\"goBack\">191</option>\n\
-<option for=\"savedir\">19</option>\n\
-<option for=\"loaddir\">12</option>\n\
-<option for=\"quit\">113</option>\n\
-<option for=\"copy\">3</option>\n\
-<option for=\"cut\">24</option>\n\
-<option for=\"paste\">22</option>\n\
-<option for=\"search\">47</option>\n\
-<option for=\"cancelsearch\">63</option>\n\
-<option for=\"createfile\">102</option>\n\
-<option for=\"createdir\">100</option>\n\
-<option for=\"sortingmethod\">0</option>\n\
-<option for=\"showsize\">1</option>\n\
-<option for=\"shortsize\">1</option>\n\
-<option for=\"searchtype\">1</option>\n\
-<option for=\"regfilecolor\">70</option>\n\
-<option for=\"executablecolor\">20</option>\n\
-<option for=\"directorycolor\">40</option>\n\
-<option for=\"symlinkcolor\">60</option>\n\
-<option for=\"brokensymlinkcolor\">10</option>";
+const char *keyNames[] = {
+	"goup",
+	"godown",
+	"goupl",
+	"godownl",
+	"gofwd",
+	"editname",
+	"delete",
+	"goback",
+	"savedir",
+	"loaddir",
+	"quit",
+	"copy",
+	"cut",
+	"paste",
+	"search",
+	"cancelsearch",
+	"createfile",
+	"createdir",
+	"sortingmethod",
+	"showsize",
+	"shortsize",
+	"searchtype",
+	"regfilecolor",
+	"execcolor",
+	"dircolor",
+	"symlinkcolor",
+	"danglingsymlinkcolor"
+};
 
 #define option_t uint8_t
 
-xml *config;
-FILE *configFile;
+xml *config = 0;
 
 // Gets the value for setting with a specified id
-#define getXMLString(ptr, id) (ptr->tagArr[id].child->tagArr[0].tagName)
+// TODO replace getXMLString id with findElement from xmltools
+#define getXMLString(ptr, id) (ptr->tagArr[id].args[0].value)
 
 uint8_t offset = 0, currLine = 0, currentrytype = 0, selected = 0;
 
@@ -74,6 +76,7 @@ char *strccat(char *string1, const char *string2)
 void option_tToStr(option_t keybind, char *dest)
 {
 	unsigned short multiplier = 1, len = getShortLen(keybind)-1;
+	if (!len) dest[0] = '0';
 	dest[len+1] = 0;
 	while (keybind/multiplier)
 	{
@@ -211,37 +214,156 @@ int findkeybind(uint8_t keybind, uint8_t id)
 	return 0;
 }
 
-// Loads config from *configFile* and returns it as return value
-struct config_s loadConfig()
+xml *getDefaultConfig(uint8_t defconfigId)
 {
-	struct config_s configstruct;
-	char *homepwd = getenv("HOME");
-	char *configPath = strccat(homepwd, "/.config/fterman.conf");
-	configFile = fopen(configPath, "r");
+	option_t defaultConfigs[2][27] = {
+		{ // default
+			188,
+			189,
+			186,
+			187,
+			190,
+			171,
+			183,
+			191,
+			19,
+			12,
+			113,
+			3,
+			24,
+			22,
+			47,
+			63,
+			102,
+			100,
+			0,
+			1,
+			1,
+			1,
+			70,
+			20,
+			40,
+			60,
+			10
+		},
+		{ // vim
+			107,
+			106,
+			75,
+			74,
+			108,
+			114,
+			68,
+			104,
+			89,
+			80,
+			113,
+			121,
+			100,
+			112,
+			47,
+			63,
+			110,
+			78,
+			0,
+			1,
+			1,
+			1,
+			70,
+			20,
+			40,
+			60,
+			10
+		}
+	};
+
+	xml *doc = initEmptyXML();
+	xmlTag tag;
+	char buf[3];
+
+	for (uint8_t i = 0; i<27; ++i)
+	{
+		tag.tagName = malloc(strlen(keyNames[i])+1);
+		strcpy(tag.tagName, keyNames[i]);
+		tag.child = 0;
+		tag.isString = 0;
+		tag.args = malloc(sizeof(xmlArg));
+		tag.args[0].name = malloc(6);
+		strcpy(tag.args[0].name, "value");
+		option_tToStr(defaultConfigs[defconfigId][i], buf);
+		tag.args[0].value = malloc(strlen(buf)+1);
+		strcpy(tag.args[0].value, buf);
+		tag.argsQty = 1;
+		appendElement(doc, tag);
+	}
+
+	return doc;
+}
+
+// Writes config *config* at *configFile*
+void saveConfig()
+{
+	FILE *configFile;
+	char *configPath = strccat(getenv("HOME"), "/.config/fterman.conf");
+	configFile = fopen(configPath, "w");
 	if (!configFile)
 	{
-createconfig:
-		configFile = fopen(configPath, "w");
-		fputs(defaultconfigstring, configFile);
-		fclose(configFile);
-		configFile = fopen(configPath, "r");
+		fprintf(stderr, "Could not write config file to %s\n", configPath);
+		free(configPath);
+		return;
 	}
-	char *confstring = malloc(1), buff;
-	int i;
-	for (i = 0; (buff=getc(configFile))!=EOF; ++i)
+	free(configPath);
+	char *configString = xmlToString(config, 1);
+	fputs(configString, configFile);
+	fclose(configFile);
+	free(configString);
+}
+
+
+// Loads config from *configFile* and returns it as return value
+struct config_s loadConfig(uint8_t forceRegen)
+{
+	if (forceRegen) goto defaultconfig;
+	if (config) goto parseconfig;
+	struct config_s configstruct;
+	char *configPath = strccat(getenv("HOME"), "/.config/fterman.conf");
+	FILE *configFile = fopen(configPath, "r");
+	free(configPath);
+
+	char *confstring;
+	int size;
+
+	if (!configFile)
 	{
-		confstring = realloc(confstring, i+1);
-		confstring[i] = buff;
+defaultconfig:
+		// TODO add option to open settings
+		puts("Select the config layout:\n1:\tDefault (similar to layouts in GUI file managers)\n2:\tInspired by VI");
+		char res = getchar();
+		if (res=='2')
+			config = getDefaultConfig(1);
+		else
+			config = getDefaultConfig(0);
+		saveConfig();
+		goto parseconfig;
 	}
-	confstring = realloc(confstring, i+1);
-	confstring[i] = 0;
+
+
+	fseek(configFile, 0, SEEK_END);
+	size = ftell(configFile);
+	fseek(configFile, 0, SEEK_SET);
+
+	confstring = malloc(size+1);
+	fread(confstring, 1, size, configFile);
+	confstring[size] = 0;
+
+	fclose(configFile);
 
 	config = parseXML(confstring);
-	if (config==(void*)0x10||config->tagQty!=27) // 0 length file or outdated config
-	{
-		fclose(configFile);
-		goto createconfig;
-	}
+	free(confstring);
+	if (!config||config->tagQty!=27||config->tagArr[0].child) // 0 length file or outdated config
+		goto defaultconfig;
+
+parseconfig:
 	configstruct.goUp = strTooption_t(getXMLString(config, 0));
 	configstruct.goDown = strTooption_t(getXMLString(config, 1));
 	configstruct.goUpLong = strTooption_t(getXMLString(config, 2));
@@ -269,24 +391,7 @@ createconfig:
 	updatecolorpair(3);
 	updatecolorpair(4);
 	updatecolorpair(5);
-	free(confstring);
-	free(configPath);
-	fclose(configFile);
 	return configstruct;
-}
-
-// Writes config *config* at *configFile*
-void saveConfig()
-{
-	char *homepwd = getenv("HOME");
-	char *configPath = strccat(homepwd, "/.config/fterman.conf");
-	configFile = fopen(configPath, "w+");
-	char *configString = xmlToString(config, 1);
-	fputs(configString, configFile);
-	fclose(configFile);
-	free(configString);
-	free(configPath);
-	freeXML(config);
 }
 
 // Frees config structure
@@ -654,5 +759,5 @@ struct config_s openSettings()
 		}
 	}
 	saveConfig();
-	return loadConfig();
+	return loadConfig(0);
 }

@@ -1062,7 +1062,7 @@ void resizehandler(int)
 
 int main(int argc, char **argv)
 {
-	struct config_s config = loadConfig();
+	struct config_s config = loadConfig(containsArg(argc, argv, "-d"));
 
 	currentWindow = 0;
 	sortingmethod = config.sortingmethod;
@@ -1071,9 +1071,9 @@ int main(int argc, char **argv)
 	searchtype = config.searchtype;
 	setSortingFunction();
 
-	if (containsArg(argc, argv, "-h")||containsArg(argc, argv, "-help"))
+	if (containsArg(argc, argv, "-h"))
 	{
-		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\tdisplay this help message\n\t-p,\t-path\t\tprint path on exit\n\t-f,\t-fname\t\tprint path to filename and exit when file is opened\n", argv[0]);
+		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\tdisplay this help message\n\t-p,\t-path\t\tprint path on exit\n\t-f,\t-fname\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tForce config regeneration\n", argv[0]);
 		return 0;
 	}
 	bool containsPath = containsArg(argc, argv, "-p"),
@@ -1106,6 +1106,12 @@ int main(int argc, char **argv)
 	{
 		getcwd(pwd+1, PATH_MAX);
 		pwdlen = strlen(pwd);
+	}
+
+	if (pwd[2]==0)
+	{
+		pwd[1] = 0;
+		pwdlen = 1;
 	}
 
 	fillPwdData();

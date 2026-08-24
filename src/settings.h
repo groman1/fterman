@@ -31,7 +31,7 @@ struct config_s
 	option_t searchtype;
 };
 
-struct config_s loadConfig();
+struct config_s loadConfig(uint8_t forceRegen);
 void saveConfig();
 void freeConfig();
 void drawSettings();
