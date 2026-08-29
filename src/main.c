@@ -100,7 +100,7 @@ void shortenSize(uint64_t size, char *buf)
 	}
 	if (size/currDiv>1024)
 	{
-		debuglog("SHORTENSIZE OVERFLOW SIZE %llu", size);
+		debuglog("SHORTENSIZE OVERFLOW SIZE %lu", size);
 	}
 
 	currDiv /= 1024;
@@ -437,7 +437,6 @@ int dirfilter(const struct dirent *entry)
 	if (entry->d_name[0]=='.'&&(entry->d_name[1]==0||(entry->d_name[1]=='.'&&entry->d_name[2]==0))) return 0;
 
 	if (!strcasestr(entry->d_name, filter)) return 0;
-	debuglog("CHECK DIR %s\n", entry->d_name);
 	char fullpath[PATH_MAX+1];
 	constructPath(entry->d_name, fullpath);
 	struct stat entrydata;
@@ -450,7 +449,6 @@ int dirfilter(const struct dirent *entry)
 int filefilter(const struct dirent *entry)
 {
 	if (!strcasestr(entry->d_name, filter)) return 0;
-	debuglog("CHECK FILE %s\n", entry->d_name);
 	char fullpath[PATH_MAX+1];
 	constructPath(entry->d_name, fullpath);
 	struct stat entrydata;
@@ -1286,7 +1284,12 @@ int main(int argc, char **argv)
 		else if (keypressed==config.loaddir)
 		{	
 			loadsavedPWD();
+			fillPwdData();
+			pwdlen = strlen(pwd);
 			currEntry = offset = 0;
+			clear();
+			drawPath();
+			regenerateentries;
 			redrawentries;
 		}
 		else if (keypressed==15) // ctrl-o
