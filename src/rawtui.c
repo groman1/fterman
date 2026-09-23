@@ -139,9 +139,7 @@ uint8_t inesc()
 					case 'D': ret = 191; break; // ArrowLeft
 				}
 				break;
-			}
-		}
-		fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL)^O_NONBLOCK);
+			} } fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL)^O_NONBLOCK);
 	}
 	return ret;
 }
@@ -235,7 +233,11 @@ void clearline()
 
 void printsize(char *string, int len)
 {
+	static uint8_t printing = 0; // async
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, string, (int)strlen(string)<len?(int)strlen(string):len);
+	printing = 0;
 }
 
 void moveprintsize(uint16_t y, uint16_t x, char *string, int len)

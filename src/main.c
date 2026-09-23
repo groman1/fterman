@@ -9,6 +9,7 @@
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include "rawtui.h"
@@ -51,6 +52,8 @@
 				if (qtyEntries) highlightEntry(entries[currEntry], currEntry-offset);\
 				else accessdenied();\
 				drawBottomLine();
+
+#define calcoffset(currEntry, qtyEntries) (currEntry>=maxy?((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1)&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):0)
 
 int (*sortingfunction)(const struct dirent**, const struct dirent**);
 uint16_t maxx, maxy, pwdlenarr[WINDOWQTY];
@@ -585,7 +588,7 @@ entry_t *enterObject(entry_t *entries, int *entryID, int *qtyEntries, int *offse
 			{
 				*entryID = findentry(pathIds[pathDepth+1], newentries, newQtyEntries);
 				if (*entryID==-1) ++*entryID;
-				*offset = *entryID?((*entryID-*entryID%(maxy-1)>newQtyEntries-(maxy-1)&&*entryID>maxy)?newQtyEntries-(maxy-1):*entryID-1):*entryID;
+				*offset = calcoffset(*entryID, newQtyEntries);
 			}
 			else
 			{
@@ -677,6 +680,7 @@ entry_t *enterObject(entry_t *entries, int *entryID, int *qtyEntries, int *offse
 }
 
 // Deletes a file at *pwd* + *file*
+// TODO add (option?) to show confirmation dialog before deletion
 uint8_t deleteFile(char *file)
 {
 	char fullpath[PATH_MAX+1];
@@ -771,6 +775,9 @@ char *inlineedit(uint16_t offset, char *initialtext, uint16_t prefixlen, uint8_t
 	setcursor(0);
 	return text;
 }
+
+// TODO implement y/n dialog window with some text
+// bool dialog(char *text)
 
 // Calls the function to edit the filename on line *offset*+1
 void editfname(entry_t *entry, int offset)
@@ -1033,7 +1040,30 @@ entry_t *createEntry(entry_t *entries, uint32_t qtyEntries, uint8_t isdir, uint3
 int qtyEntriesarr[WINDOWQTY], currEntryarr[WINDOWQTY], offsetarr[WINDOWQTY];
 entry_t *entriesarr[WINDOWQTY];
 
-uint8_t ignoreinput = 0, isInSettings = 0;
+uint8_t ignoreinput = 0, isInSettings = 0, windowstatus = 0, cutfromwindow = 0;
+
+// Asyncronous file functions
+
+// Paste handler
+void* paste(void *arg)
+{
+	if (keepoldFile!=-1)
+	{
+		if (!copycutFile())
+		{
+			regenerateentries;
+			currEntry = findentry(filecppwd+entryoffset, entries, qtyEntries);
+			offset = calcoffset(currEntry, qtyEntries);
+		}
+		redrawentries;
+	}
+	if (keepoldFile==0)
+	{
+		keepoldFile = -1;
+		windowstatus |= 1<<cutfromwindow;
+	}
+	return arg;
+}
 
 // Handles resize operations
 void resizehandler(int)
@@ -1060,6 +1090,11 @@ void resizehandler(int)
 
 int main(int argc, char **argv)
 {
+	if (containsArg(argc, argv, "-h"))
+	{
+		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\t\tdisplay this help message\n\t-p,\t-path\t\t\tprint path on exit\n\t-f,\t-fname\t\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tforce config regeneration\n", argv[0]);
+		return 0;
+	}
 	struct config_s config = loadConfig(containsArg(argc, argv, "-d"));
 
 	currentWindow = 0;
@@ -1069,11 +1104,6 @@ int main(int argc, char **argv)
 	searchtype = config.searchtype;
 	setSortingFunction();
 
-	if (containsArg(argc, argv, "-h"))
-	{
-		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\t\tdisplay this help message\n\t-p,\t-path\t\t\tprint path on exit\n\t-f,\t-fname\t\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tforce config regeneration\n", argv[0]);
-		return 0;
-	}
 	bool containsPath = containsArg(argc, argv, "-p"),
 		 containsFile = containsArg(argc, argv, "-f");
 
@@ -1119,7 +1149,8 @@ int main(int argc, char **argv)
 
 	--maxy; // to fit the search bar
 
-	uint8_t keypressed, windowsInitialised = 1, windowstatus = 0, cutfromwindow = 0;
+	uint8_t keypressed, windowsInitialised = 1;
+	windowstatus = 0, cutfromwindow = 0;
 	strcpy(savedpwd, pwd);
 
 	char *backpwdarr[WINDOWQTY];
@@ -1247,7 +1278,7 @@ int main(int argc, char **argv)
 				regenerateentries;
 				currEntry = findentry(backpwd, entries, qtyEntries);
 				if (currEntry==-1) currEntry = 0;
-				offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
+				offset = calcoffset(currEntry, qtyEntries);
 				redrawentries;
 			}	
 		}
@@ -1330,21 +1361,8 @@ int main(int argc, char **argv)
 		}
 		else if (keypressed==config.paste)
 		{
-			if (keepoldFile!=-1)
-			{
-				if (!copycutFile())
-				{
-					regenerateentries;
-					currEntry = findentry(filecppwd+entryoffset, entries, qtyEntries);
-					offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
-				}
-				redrawentries;
-			}
-			if (keepoldFile==0)
-			{
-				keepoldFile = -1;
-				windowstatus |= 1<<cutfromwindow;
-			}
+			pthread_t pid;
+			pthread_create(&pid, NULL, paste, NULL);
 		}
 		else if (keypressed==config.search)
 		{
@@ -1374,7 +1392,7 @@ int main(int argc, char **argv)
 			{
 				entries = tempentries;
 				currEntry = result;
-				offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
+				offset = calcoffset(currEntry, qtyEntries);
 				++qtyEntries;
 				
 				clear();
@@ -1388,7 +1406,7 @@ int main(int argc, char **argv)
 				if (result!=(uint32_t)-1)
 				{
 					currEntry = result;
-					offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
+					offset = calcoffset(currEntry, qtyEntries);
 				}
 				move(1,0);
 				cleartobot();
@@ -1403,7 +1421,7 @@ int main(int argc, char **argv)
 			{
 				entries = tempentries;
 				currEntry = result;
-				offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
+				offset = calcoffset(currEntry, qtyEntries);
 				++qtyEntries;
 				
 				clear();
@@ -1417,7 +1435,7 @@ int main(int argc, char **argv)
 				if (result!=(uint32_t)-1)
 				{
 					currEntry = result;
-					offset = currEntry?(((currEntry-currEntry%(maxy-1)>qtyEntries-(maxy-1))&&currEntry>maxy)?qtyEntries-(maxy-1):currEntry-1):currEntry;
+					offset = calcoffset(currEntry, qtyEntries);
 				}
 				move(1,0);
 				cleartobot();
@@ -1449,10 +1467,9 @@ int main(int argc, char **argv)
 	}
 
 	for (int i = 0; i<WINDOWQTY; ++i)
-	{
 		if ((windowsInitialised>>i)&1)
 			free(entriesarr[i]);
-	}
+
 	freeConfig();
 	setcursor(1);
 	deinit();
