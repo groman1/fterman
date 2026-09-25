@@ -63,6 +63,7 @@ char pwdarr[WINDOWQTY][PATH_MAX+1], filterarr[WINDOWQTY][256], savedpwd[PATH_MAX
 char *pathIdsarr[WINDOWQTY][PATH_MAX/4];
 uint16_t pathDeptharr[WINDOWQTY];
 char workspacestring[2] = "W";
+static struct config_s config;
 
 typedef struct
 {
@@ -680,52 +681,43 @@ entry_t *enterObject(entry_t *entries, int *entryID, int *qtyEntries, int *offse
 }
 
 // Shows a dialog window with *text* specified
-// looks kinda out of place, TODO integrate better?
 bool dialog(char *text)
 {
-	clear();
-	moveprint(maxy/2-1, maxx/2-strlen(text)/2, text);
+	moveprint(maxy, 0, text);
+	cleartoeol();
 	wrattr(REVERSE);
-	moveprint(maxy/2+1, maxx/2-4, "Yes");
+	moveprint(maxy, strlen(text)+1, "Yes");
 	wrattr(NORMAL);
-	moveprint(maxy/2+1, maxx/2+4, "No");
+	moveprint(maxy, strlen(text)+5, "No");
 
 	bool ret = 1;
 
 	uint8_t input;
-	while ((input = inesc()) && input!=13 && input!=10)
+	while ((input = inesc()) != config.goFwd)
 	{
-		switch (input)
+		if (input==config.quit)
 		{
-			case 27:
-			{
-				return 0;
-			}
-			case 190:
-			{
-				if (!ret) break;
-				ret = 0;
-				moveprint(maxy/2+1, maxx/2-4, "Yes");
-				wrattr(REVERSE);
-				moveprint(maxy/2+1, maxx/2+4, "No");
-				wrattr(NORMAL);
-				break;
-			}
-			case 191:
-			{
-				if (ret) break;
-				ret = 1;
-				wrattr(REVERSE);
-				moveprint(maxy/2+1, maxx/2-4, "Yes");
-				wrattr(NORMAL);
-				moveprint(maxy/2+1, maxx/2+4, "No");
-				break;
-			}
-			default: break;
+			return 0;
+		}
+		else if (input==config.goDown && ret)
+		{
+			ret = 0;
+			moveprint(maxy, strlen(text)+1, "Yes");
+			wrattr(REVERSE);
+			moveprint(maxy, strlen(text)+5, "No");
+			wrattr(NORMAL);
+		}
+		else if (input==config.goUp && !ret)
+		{
+			ret = 1;
+			wrattr(REVERSE);
+			moveprint(maxy, strlen(text)+1, "Yes");
+			wrattr(NORMAL);
+			moveprint(maxy, strlen(text)+5, "No");
 		}
 	}
 
-	clear();
+	clearline();
 
 	return ret;
 }
@@ -1142,7 +1134,7 @@ int main(int argc, char **argv)
 		printf("Usage: %s [OPTION] [PATH]\n\t-h,\t-help\t\t\tdisplay this help message\n\t-p,\t-path\t\t\tprint path on exit\n\t-f,\t-fname\t\t\tprint path to filename and exit when file is opened\n\t-d,\t-defconfig\t\tforce config regeneration\n", argv[0]);
 		return 0;
 	}
-	struct config_s config = loadConfig(containsArg(argc, argv, "-d"));
+	config = loadConfig(containsArg(argc, argv, "-d"));
 
 	currentWindow = 0;
 	sortingmethod = config.sortingmethod;
@@ -1346,10 +1338,12 @@ int main(int argc, char **argv)
 						if (offset) --offset;
 					}
 					--qtyEntries;
+					redrawentries;
 				}
-				// TEMPORARY UNTIL DIALOG IS INTEGRATED
-				drawPath();
-				redrawentries;
+				else
+				{
+					drawBottomLine();
+				}
 			}
 		}
 		else if (keypressed==config.editfile)

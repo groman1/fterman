@@ -39,11 +39,10 @@ src/%.o: src/%.c
 	@$(info CC $<)
 	@$(CC) -c $< $(CFLAGS) -o $@
 
+clean: FILELIST := $(wildcard src/*.o) $(wildcard $(PROGNAME))
 clean:
-	@$(info RM$(OBJECTFILES))
-	@$(RM) $(OBJECTFILES)
-	@$(info RM $(PROGNAME))
-	@$(RM) $(PROGNAME)
+	@$(info RM $(FILELIST))
+	@$(RM) $(wildcard src/*.o) $(PROGNAME)
 	
 
 install:

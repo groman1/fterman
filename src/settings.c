@@ -38,7 +38,7 @@ static char *keyNames[] = {
 
 #define option_t uint8_t
 
-xml *config = NULL;
+static xml *config = NULL;
 
 // Gets the value for setting with a specified id
 // TODO replace getXMLString id with findElement from xmltools
