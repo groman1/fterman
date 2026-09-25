@@ -139,19 +139,29 @@ uint8_t inesc()
 					case 'D': ret = 191; break; // ArrowLeft
 				}
 				break;
-			} } fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL)^O_NONBLOCK);
+			}
+		}
+		fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL)^O_NONBLOCK);
 	}
 	return ret;
 }
 
+static uint8_t printing = 0;
+
 void saveCursorPos()
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[s", 3);
+	printing = 0;
 }
 
 void loadCursorPos()
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[u", 3);
+	printing = 0;
 }
 
 void wrcolorpair(colorpair_t colorpair)
@@ -162,11 +172,16 @@ void wrcolorpair(colorpair_t colorpair)
 		colorstring[3] = (pairs[colorpair]>>4)+48;
 		if (pairs[colorpair]%16) colorstring[6] = (pairs[colorpair]%16)+48;
 	}
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, colorstring, 8);
+	printing = 0;
 }
 
 void wrattr(attr_t attr)
 {
+	while (printing);
+	printing = 1;
 	if (attr&BOLD) write(STDOUT_FILENO, "\x1b[1m", 4);
 	if (attr&FAINT) write(STDOUT_FILENO, "\x1b[2m", 4);
 	if (attr&REVERSE) write(STDOUT_FILENO, "\x1b[7m", 4);
@@ -174,8 +189,11 @@ void wrattr(attr_t attr)
 	if (attr==NORMAL)
 	{
 		write(STDOUT_FILENO, "\x1b[0m", 4);
+		printing = 0;
 		wrcolorpair(0);
+		printing = 1;
 	}
+	printing = 0;
 }
 
 void clear()
@@ -185,12 +203,18 @@ void clear()
 
 void cleartobot()
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[J", 3);
+	printing = 0;
 }
 
 void cleartoeol()
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[K", 3);
+	printing = 0;
 }
 
 void getTermXY(uint16_t *y, uint16_t *x)
@@ -203,6 +227,8 @@ void getTermXY(uint16_t *y, uint16_t *x)
 
 void getCursorPos(uint16_t *y, uint16_t *x)
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[6n", 4);
 	*y = 0;
 	*x = 0;
@@ -224,16 +250,24 @@ void getCursorPos(uint16_t *y, uint16_t *x)
 	}
 	--*y;
 	--*x;
+	printing = 0;
 }
 
 void clearline()
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, "\x1b[2K", 4);
+	printing = 0;
+}
+
+static inline void _print_internal(char *string, int len)
+{
+	write(STDOUT_FILENO, string, len);
 }
 
 void printsize(char *string, int len)
 {
-	static uint8_t printing = 0; // async
 	while (printing);
 	printing = 1;
 	write(STDOUT_FILENO, string, (int)strlen(string)<len?(int)strlen(string):len);
@@ -242,22 +276,34 @@ void printsize(char *string, int len)
 
 void moveprintsize(uint16_t y, uint16_t x, char *string, int len)
 {
+	while (printing);
+	printing = 1;
 	move(y,x);
-	printsize(string, len);
+	_print_internal(string, len);
+	printing = 0;
 }
 
 void print(char *string)
 {
-	printsize(string, strlen(string));
+	while (printing);
+	printing = 1;
+	_print_internal(string, strlen(string));
+	printing = 0;
 }
 
 void moveprint(uint16_t y, uint16_t x, char *string)
 {
+	while (printing);
+	printing = 1;
 	move(y,x);
-	print(string);
+	_print_internal(string, strlen(string));
+	printing = 0;
 }
 
 void printc(char c)
 {
+	while (printing);
+	printing = 1;
 	write(STDOUT_FILENO, &c, 1);
+	printing = 0;
 }

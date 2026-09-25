@@ -58,7 +58,7 @@
 int (*sortingfunction)(const struct dirent**, const struct dirent**);
 uint16_t maxx, maxy, pwdlenarr[WINDOWQTY];
 int8_t keepoldFile, sortingmethod, currentWindow;
-bool printFilePath, showsize, shortsize, searchtype;
+bool printFilePath, showsize, shortsize, searchtype, showdialog;
 char pwdarr[WINDOWQTY][PATH_MAX+1], filterarr[WINDOWQTY][256], savedpwd[PATH_MAX+1], filecppwd[PATH_MAX+1];
 char *pathIdsarr[WINDOWQTY][PATH_MAX/4];
 uint16_t pathDeptharr[WINDOWQTY];
@@ -679,10 +679,61 @@ entry_t *enterObject(entry_t *entries, int *entryID, int *qtyEntries, int *offse
 	return entries;
 }
 
+// Shows a dialog window with *text* specified
+// looks kinda out of place, TODO integrate better?
+bool dialog(char *text)
+{
+	clear();
+	moveprint(maxy/2-1, maxx/2-strlen(text)/2, text);
+	wrattr(REVERSE);
+	moveprint(maxy/2+1, maxx/2-4, "Yes");
+	wrattr(NORMAL);
+	moveprint(maxy/2+1, maxx/2+4, "No");
+
+	bool ret = 1;
+
+	uint8_t input;
+	while ((input = inesc()) && input!=13 && input!=10)
+	{
+		switch (input)
+		{
+			case 27:
+			{
+				return 0;
+			}
+			case 190:
+			{
+				if (!ret) break;
+				ret = 0;
+				moveprint(maxy/2+1, maxx/2-4, "Yes");
+				wrattr(REVERSE);
+				moveprint(maxy/2+1, maxx/2+4, "No");
+				wrattr(NORMAL);
+				break;
+			}
+			case 191:
+			{
+				if (ret) break;
+				ret = 1;
+				wrattr(REVERSE);
+				moveprint(maxy/2+1, maxx/2-4, "Yes");
+				wrattr(NORMAL);
+				moveprint(maxy/2+1, maxx/2+4, "No");
+				break;
+			}
+			default: break;
+		}
+	}
+
+	clear();
+
+	return ret;
+}
+
 // Deletes a file at *pwd* + *file*
-// TODO add (option?) to show confirmation dialog before deletion
 uint8_t deleteFile(char *file)
 {
+	if (showdialog && !dialog("Are you sure?")) return 1;
 	char fullpath[PATH_MAX+1];
 	constructPath(file, fullpath);
 	if (removeEntry(fullpath))
@@ -775,10 +826,6 @@ char *inlineedit(uint16_t offset, char *initialtext, uint16_t prefixlen, uint8_t
 	setcursor(0);
 	return text;
 }
-
-// TODO implement y/n dialog window with some text
-// bool dialog(char *text)
-
 // Calls the function to edit the filename on line *offset*+1
 void editfname(entry_t *entry, int offset)
 {
@@ -1102,6 +1149,7 @@ int main(int argc, char **argv)
 	showsize = config.showsize;
 	shortsize = config.shortsize;
 	searchtype = config.searchtype;
+	showdialog = config.dialog;
 	setSortingFunction();
 
 	bool containsPath = containsArg(argc, argv, "-p"),
@@ -1299,6 +1347,8 @@ int main(int argc, char **argv)
 					}
 					--qtyEntries;
 				}
+				// TEMPORARY UNTIL DIALOG IS INTEGRATED
+				drawPath();
 				redrawentries;
 			}
 		}
@@ -1338,6 +1388,7 @@ int main(int argc, char **argv)
 			showsize = config.showsize;
 			shortsize = config.shortsize;
 			searchtype = config.searchtype;
+			showdialog = config.dialog;
 			clear();
 			drawPath();
 			redrawentries;

@@ -5,7 +5,7 @@
 #include "rawtui.h"
 #include "settings.h"
 
-const char *keyNames[] = {
+static char *keyNames[] = {
 	"goup",
 	"godown",
 	"goupl",
@@ -28,6 +28,7 @@ const char *keyNames[] = {
 	"showsize",
 	"shortsize",
 	"searchtype",
+	"dialog",
 	"regfilecolor",
 	"execcolor",
 	"dircolor",
@@ -37,11 +38,11 @@ const char *keyNames[] = {
 
 #define option_t uint8_t
 
-xml *config = 0;
+xml *config = NULL;
 
 // Gets the value for setting with a specified id
 // TODO replace getXMLString id with findElement from xmltools
-#define getXMLString(ptr, id) (ptr->tagArr[id].args[0].value)
+#define getXMLString(id) (findElement(config, keyNames[id])->args[0].value)
 
 uint8_t offset = 0, currLine = 0, currentrytype = 0, selected = 0;
 
@@ -156,7 +157,7 @@ void highlightSetting(uint8_t line, char *setting)
 	if (line<18)
 	{
 		print(" : ");
-		char *keyname = getKeyName(strTooption_t(getXMLString(config, line)));
+		char *keyname = getKeyName(strTooption_t(getXMLString(line)));
 		print(keyname);
 		free(keyname);
 	}
@@ -197,7 +198,8 @@ void dehighlightSetting(int line, char *setting)
 // Updates color pair specified
 void updatecolorpair(uint8_t colorpairid)
 {
-	initcolorpair(colorpairid, getXMLString(config, 21+colorpairid)[0]-48, getXMLString(config, 21+colorpairid)[1]-48);
+	char *str = getXMLString(22+colorpairid);
+	initcolorpair(colorpairid, str[0]-48, str[1]-48);
 }
 
 // Checks if a keybind is already in use
@@ -209,14 +211,14 @@ int findkeybind(uint8_t keybind, uint8_t id)
 	for (int i = 0; i<16; ++i)
 	{
 		if (i==id) continue;
-		if (!strcmp(keybind_s, getXMLString(config, i))) return 1;
+		if (!strcmp(keybind_s, getXMLString(i))) return 1;
 	}
 	return 0;
 }
 
 xml *getDefaultConfig(uint8_t defconfigId)
 {
-	option_t defaultConfigs[2][27] = {
+	option_t defaultConfigs[2][OPTIONSCOUNT] = {
 		{ // default
 			188,
 			189,
@@ -237,6 +239,7 @@ xml *getDefaultConfig(uint8_t defconfigId)
 			102,
 			100,
 			0,
+			1,
 			1,
 			1,
 			1,
@@ -269,6 +272,7 @@ xml *getDefaultConfig(uint8_t defconfigId)
 			1,
 			1,
 			1,
+			1,
 			70,
 			20,
 			40,
@@ -281,7 +285,7 @@ xml *getDefaultConfig(uint8_t defconfigId)
 	xmlTag tag;
 	char buf[4];
 
-	for (uint8_t i = 0; i<27; ++i)
+	for (uint8_t i = 0; i<OPTIONSCOUNT; ++i)
 	{
 		tag.tagName = malloc(strlen(keyNames[i])+1);
 		strcpy(tag.tagName, keyNames[i]);
@@ -368,32 +372,33 @@ defaultconfig:
 
 	config = parseXML(confstring);
 	free(confstring);
-	if (!config||config->tagQty!=27||config->tagArr[0].child) // 0 length file or outdated config
+	if (!config||config->tagQty!=OPTIONSCOUNT||config->tagArr[0].child) // 0 length file or outdated config
 		goto defaultconfig;
 
 parseconfig:
-	configstruct.goUp = strTooption_t(getXMLString(config, 0));
-	configstruct.goDown = strTooption_t(getXMLString(config, 1));
-	configstruct.goUpLong = strTooption_t(getXMLString(config, 2));
-	configstruct.goDownLong = strTooption_t(getXMLString(config, 3));
-	configstruct.goFwd = strTooption_t(getXMLString(config, 4));
-	configstruct.editfile = strTooption_t(getXMLString(config, 5));
-	configstruct.deletefile = strTooption_t(getXMLString(config, 6));
-	configstruct.goBack = strTooption_t(getXMLString(config, 7));
-	configstruct.savedir = strTooption_t(getXMLString(config, 8));
-	configstruct.loaddir = strTooption_t(getXMLString(config, 9));
-	configstruct.quit = strTooption_t(getXMLString(config, 10));
-	configstruct.copy = strTooption_t(getXMLString(config, 11));
-	configstruct.cut = strTooption_t(getXMLString(config, 12));
-	configstruct.paste = strTooption_t(getXMLString(config, 13));
-	configstruct.search = strTooption_t(getXMLString(config, 14));
-	configstruct.cancelsearch = strTooption_t(getXMLString(config, 15));
-	configstruct.createfile = strTooption_t(getXMLString(config, 16));
-	configstruct.createdir = strTooption_t(getXMLString(config, 17));
-	configstruct.sortingmethod = getXMLString(config, 18)[0]-48;
-	configstruct.showsize = getXMLString(config, 19)[0]-48;
-	configstruct.shortsize = getXMLString(config, 20)[0]-48;
-	configstruct.searchtype = getXMLString(config, 21)[0]-48;
+	configstruct.goUp = strTooption_t(getXMLString(0));
+	configstruct.goDown = strTooption_t(getXMLString(1));
+	configstruct.goUpLong = strTooption_t(getXMLString(2));
+	configstruct.goDownLong = strTooption_t(getXMLString(3));
+	configstruct.goFwd = strTooption_t(getXMLString(4));
+	configstruct.editfile = strTooption_t(getXMLString(5));
+	configstruct.deletefile = strTooption_t(getXMLString(6));
+	configstruct.goBack = strTooption_t(getXMLString(7));
+	configstruct.savedir = strTooption_t(getXMLString(8));
+	configstruct.loaddir = strTooption_t(getXMLString(9));
+	configstruct.quit = strTooption_t(getXMLString(10));
+	configstruct.copy = strTooption_t(getXMLString(11));
+	configstruct.cut = strTooption_t(getXMLString(12));
+	configstruct.paste = strTooption_t(getXMLString(13));
+	configstruct.search = strTooption_t(getXMLString(14));
+	configstruct.cancelsearch = strTooption_t(getXMLString(15));
+	configstruct.createfile = strTooption_t(getXMLString(16));
+	configstruct.createdir = strTooption_t(getXMLString(17));
+	configstruct.sortingmethod = getXMLString(18)[0]-48;
+	configstruct.showsize = getXMLString(19)[0]-48;
+	configstruct.shortsize = getXMLString(20)[0]-48;
+	configstruct.searchtype = getXMLString(21)[0]-48;
+	configstruct.dialog = getXMLString(22)[0]-48;
 	updatecolorpair(1);
 	updatecolorpair(2);
 	updatecolorpair(3);
@@ -413,7 +418,8 @@ static char *sortingmethods[] = { "< Alphabetic (A-Z) >", "< Alphabetic (Z-A) >"
 static char *sizestatetext[] = { "Hide size", "Show size" };
 static char *sizelengthtext[] = { "Long size", "Short size" };
 static char *searchtext[] = { "Use static search", "Use dynamic search" };
-static char *entrytypes[] = { "< Regular file >", "< Executable >", "< Directory >", "< Symlink >", "< Broken symlink >" };
+static char *dialogtext[] = { "Hide confirmation dialog", "Show confirmation dialog" };
+static char *entrytypes[] = { "< Regular file >", "< Executable >", "< Directory >", "< Symlink >", "< Dangling symlink >" };
 static char *colortext[] = { "< Foreground color >", "< Background color >" };
 
 // Used to (re)draw the settings on opening or after a resize
@@ -425,7 +431,7 @@ void drawSettings()
 
 	clear();
 
-	for (int i = offset; i<25&&(i-offset<=maxy); ++i)
+	for (int i = offset; i<26&&(i-offset<=maxy); ++i)
 	{
 		if (i==currLine) wrattr(REVERSE);
 		if (selected)
@@ -440,48 +446,54 @@ void drawSettings()
 				moveprint(i-offset, 0, settings[i]);
 				wrattr(NORMAL);
 				print(" : ");
-				char *keycode = getKeyName(strTooption_t(getXMLString(config, i)));
+				char *keycode = getKeyName(strTooption_t(getXMLString(i)));
 				print(keycode);
 				free(keycode);
 				break;
 			}
 			case 18:
 			{
-				uint8_t index = getXMLString(config, i)[0]-48;
+				uint8_t index = getXMLString(i)[0]-48;
 				moveprint(i-offset, 0, sortingmethods[index]);
 				break;
 			}
 			case 19:
 			{
-				uint8_t index = getXMLString(config, i)[0]-48;
+				uint8_t index = getXMLString(i)[0]-48;
 				moveprint(i-offset, 0, sizestatetext[index]);
 				break;
 			}
 			case 20:
 			{
-				uint8_t index = getXMLString(config, i)[0]-48;
+				uint8_t index = getXMLString(i)[0]-48;
 				moveprint(i-offset, 0, sizelengthtext[index]);
 				break;
 			}
 			case 21:
 			{
-				uint8_t index = getXMLString(config, i)[0]-48;
+				uint8_t index = getXMLString(i)[0]-48;
 				moveprint(i-offset, 0, searchtext[index]);
 				break;
 			}
 			case 22:
+			{
+				uint8_t index = getXMLString(i)[0]-48;
+				moveprint(i-offset, 0, dialogtext[index]);
+				break;
+			}
+			case 23:
 			{
 				wrcolorpair(currentrytype+1);
 				moveprint(i-offset, 0, entrytypes[currentrytype]);
 				wrcolorpair(0);
 				break;
 			}
-			case 23:
+			case 24:
 			{
 				moveprint(i-offset, 0, colortext[0]);
 				break;
 			}
-			case 24:
+			case 25:
 			{
 				moveprint(i-offset, 0, colortext[1]);
 				break;
@@ -494,9 +506,10 @@ void drawSettings()
 // Draws the main settings menu, returns the updated config
 struct config_s openSettings()
 {
+	// TODO use keybinds for settings
 	drawSettings();
-	option_t ch;
-	while((ch=inesc())!=strTooption_t(getXMLString(config, 10)))
+	uint8_t ch;
+	while((ch=inesc())!=strTooption_t(getXMLString(10)))
 	{
 		switch (ch)
 		{
@@ -511,31 +524,43 @@ struct config_s openSettings()
 						do ch = inesc();
 						while (findkeybind(ch, currLine));
 						selected = 0;
-						getXMLString(config, currLine) = realloc(getXMLString(config, currLine), getShortLen(ch)+1);
-						option_tToStr(ch, getXMLString(config, currLine)); 
+						char *str = getXMLString(currLine);
+						str = realloc(str, getShortLen(ch)+1);
+						option_tToStr(ch, str);
 						clearSettingLine(currLine);
 						highlightSetting(currLine, settings[currLine]);
 						break;
 					}
 					case 19: // show size
 					{
-						getXMLString(config, currLine)[0] = !(getXMLString(config, currLine)[0]!=48)+48;
+						char *str = getXMLString(currLine);
+						str[0] = !(str[0]!=48)+48;
 						clearSettingLine(currLine);
-						highlightSetting(currLine, sizestatetext[getXMLString(config, currLine)[0]-48]);
+						highlightSetting(currLine, sizestatetext[str[0]-48]);
 						break;
 					}
 					case 20: // size length
 					{
-						getXMLString(config, currLine)[0] = !(getXMLString(config, currLine)[0]!=48)+48;
+						char *str = getXMLString(currLine);
+						str[0] = !(str[0]!=48)+48;
 						clearSettingLine(currLine);
-						highlightSetting(currLine, sizelengthtext[getXMLString(config, currLine)[0]-48]);
+						highlightSetting(currLine, sizelengthtext[str[0]-48]);
 						break;
 					}
 					case 21: // search : dynamic/static
 					{
-						getXMLString(config, currLine)[0] = !(getXMLString(config, currLine)[0]!=48)+48;
+						char *str = getXMLString(currLine);
+						str[0] = !(str[0]!=48)+48;
 						clearSettingLine(currLine);
-						highlightSetting(currLine, searchtext[getXMLString(config, currLine)[0]-48]);
+						highlightSetting(currLine, searchtext[str[0]-48]);
+						break;
+					}
+					case 22:
+					{
+						char *str = getXMLString(currLine);
+						str[0] = !(str[0]!=48)+48;
+						clearSettingLine(currLine);
+						highlightSetting(currLine, dialogtext[str[0]-48]);
 						break;
 					}
 					default: break;
@@ -548,13 +573,14 @@ struct config_s openSettings()
 				{
 					case 18: // sorting methods
 					{
-						if (getXMLString(config, currLine)[0]==55) getXMLString(config, currLine)[0] = 47;
-						++getXMLString(config, currLine)[0];
+						char *str = getXMLString(currLine);
+						if (str[0]==55) str[0] = 47;
+						++str[0];
 						clearSettingLine(currLine);
-						highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
+						highlightSetting(currLine, sortingmethods[str[0]-48]);
 						break;
 					}
-					case 22: // entry types for colors
+					case 23: // entry types for colors
 					{
 						if (currentrytype==4) currentrytype = -1;
 						++currentrytype;
@@ -562,18 +588,20 @@ struct config_s openSettings()
 						highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 23: // foreground
+					case 24: // foreground
 					{
-						getXMLString(config, 22+currentrytype)[0] -= 8*(getXMLString(config, 22+currentrytype)[0]==55);
-						++(getXMLString(config, 22+currentrytype)[0]);
+						char *str = getXMLString(22+currentrytype);
+						str[0] -= 8*(str[0]==55);
+						++str[0];
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-1, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 24: // background
+					case 25: // background
 					{
-						getXMLString(config, 22+currentrytype)[1] -= 8*(getXMLString(config, 22+currentrytype)[1]==55);
-						++(getXMLString(config, 22+currentrytype)[1]);
+						char *str = getXMLString(22+currentrytype);
+						str[1] -= 8*(str[1]==55);
+						++str[1];
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-2, entrytypes[currentrytype], currentrytype+1);
 						break;
@@ -587,13 +615,14 @@ struct config_s openSettings()
 				{
 					case 18: // sorting method
 					{
-						if (getXMLString(config, currLine)[0]==48) getXMLString(config, currLine)[0] = 56;
-						--getXMLString(config, currLine)[0];
+						char *str = getXMLString(currLine);
+						if (str[0]==48) str[0] = 56;
+						--str[0];
 						clearSettingLine(currLine);
-						highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
+						highlightSetting(currLine, sortingmethods[str[0]-48]);
 						break;
 					}
-					case 22: // color preview
+					case 23: // color preview
 					{
 						if (currentrytype==0) currentrytype = 5;
 						--currentrytype;
@@ -601,18 +630,20 @@ struct config_s openSettings()
 						highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 23: // foreground
+					case 24: // foreground
 					{
-						if (getXMLString(config, 22+currentrytype)[0]==48) getXMLString(config, 22+currentrytype)[0] = 56;
-						--(getXMLString(config, 22+currentrytype)[0]);
+						char *str = getXMLString(22+currentrytype);
+						if (str[0]==48) str[0] = 56;
+						--str[0];
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-1, entrytypes[currentrytype], currentrytype+1);
 						break;
 					}
-					case 24: // background
+					case 25: // background
 					{
-						if (getXMLString(config, 22+currentrytype)[1]==48) getXMLString(config, 22+currentrytype)[1] = 56;
-						--(getXMLString(config, 22+currentrytype)[1]);
+						char *str = getXMLString(22+currentrytype);
+						if (str[1]==48) str[1] = 56;
+						--str[1];
 						updatecolorpair(currentrytype+1);
 						drawColorOption(currLine-2, entrytypes[currentrytype], currentrytype+1);
 						break;
@@ -631,45 +662,52 @@ struct config_s openSettings()
 						{
 							dehighlightSetting(currLine, settings[currLine]);
 							++currLine;
-							highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, sortingmethods[getXMLString(currLine)[0]-48]);
 							break;
 						}
 						case 18: // sorting method => show size
 						{
-							dehighlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]); 
+							dehighlightSetting(currLine, sortingmethods[getXMLString(currLine)[0]-48]); 
 							++currLine;
-							highlightSetting(currLine, sizestatetext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, sizestatetext[getXMLString(currLine)[0]-48]);
 							break;
 						}
 						case 19: // show size => size length
 						{
-							dehighlightSetting(currLine, sizestatetext[getXMLString(config, currLine)[0]-48]);
+							dehighlightSetting(currLine, sizestatetext[getXMLString(currLine)[0]-48]);
 							++currLine;
-							highlightSetting(currLine, sizelengthtext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, sizelengthtext[getXMLString(currLine)[0]-48]);
 							break;
 						}
 						case 20: // size length => search type
 						{
-							dehighlightSetting(currLine, sizelengthtext[getXMLString(config, currLine)[0]-48]);
+							dehighlightSetting(currLine, sizelengthtext[getXMLString(currLine)[0]-48]);
 							++currLine;
-							highlightSetting(currLine, searchtext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, searchtext[getXMLString(currLine)[0]-48]);
 							break;
 						}
-						case 21: // search type => color preview
+						case 21: // search type => dialog visibility
 						{
-							dehighlightSetting(currLine, searchtext[getXMLString(config, currLine)[0]-48]);
+							dehighlightSetting(currLine, searchtext[getXMLString(currLine)[0]-48]);
+							++currLine;
+							highlightSetting(currLine, dialogtext[getXMLString(currLine)[0]-48]);
+							break;
+						}
+						case 22: // dialog visibility => color preview
+						{
+							dehighlightSetting(currLine, dialogtext[getXMLString(currLine)[0]-48]);
 							++currLine;
 							highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 							break;
 						}
-						case 22: // color preview => foreground selector
+						case 23: // color preview => foreground selector
 						{
 							drawColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 							++currLine;
 							highlightSetting(currLine, colortext[0]);
 							break;
 						}
-						case 23: // foreground selector => background selector
+						case 24: // foreground selector => background selector
 						{
 							dehighlightSetting(currLine, colortext[0]);
 							++currLine;
@@ -684,7 +722,7 @@ struct config_s openSettings()
 							break;
 						}
 					}
-					if (currLine-offset>=maxy&&currLine<24)
+					if (currLine-offset>=maxy&&currLine<25)
 					{
 						++offset;
 						drawSettings();
@@ -700,47 +738,54 @@ struct config_s openSettings()
 					{
 						case 18: // keybinds <= sorting method 
 						{
-							dehighlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]);
+							dehighlightSetting(currLine, sortingmethods[getXMLString(currLine)[0]-48]);
 							--currLine;
 							highlightSetting(currLine, settings[currLine]);
 							break;
 						}
 						case 19: // sorting method <= show size
 						{
-							dehighlightSetting(currLine, sizestatetext[getXMLString(config, currLine)[0]-48]);
+							dehighlightSetting(currLine, sizestatetext[getXMLString(currLine)[0]-48]);
 							--currLine;
-							highlightSetting(currLine, sortingmethods[getXMLString(config, currLine)[0]-48]); 
+							highlightSetting(currLine, sortingmethods[getXMLString(currLine)[0]-48]); 
 							break;
 						}
 						case 20: // show size <= size length
 						{
-							dehighlightSetting(currLine, sizelengthtext[getXMLString(config, currLine)[0]-48]); 
+							dehighlightSetting(currLine, sizelengthtext[getXMLString(currLine)[0]-48]); 
 							--currLine;
-							highlightSetting(currLine, sizestatetext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, sizestatetext[getXMLString(currLine)[0]-48]);
 							break;
 						}
 						case 21: // size length <= search type
 						{
-							dehighlightSetting(currLine, searchtext[getXMLString(config, currLine)[0]-48]); 
+							dehighlightSetting(currLine, searchtext[getXMLString(currLine)[0]-48]); 
 							--currLine;
-							highlightSetting(currLine, sizelengthtext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, sizelengthtext[getXMLString(currLine)[0]-48]);
 							break;
 						}
-						case 22: // search type <= color preview
+						case 22: // search type <= dialog visibility
+						{
+							dehighlightSetting(currLine, dialogtext[getXMLString(currLine)[0]-48]);
+							--currLine;
+							highlightSetting(currLine, searchtext[getXMLString(currLine)[0]-48]);
+							break;
+						}
+						case 23: // dialog visibility <= color preview
 						{
 							drawColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 							--currLine;
-							highlightSetting(currLine, searchtext[getXMLString(config, currLine)[0]-48]);
+							highlightSetting(currLine, dialogtext[getXMLString(currLine)[0]-48]);
 							break;
 						}
-						case 23: // color preview <= foreground selector
+						case 24: // color preview <= foreground selector
 						{
 							dehighlightSetting(currLine, colortext[0]);
 							--currLine;
 							highlightColorOption(currLine, entrytypes[currentrytype], currentrytype+1);
 							break;
 						}
-						case 24: // foreground selector <= background selector
+						case 25: // foreground selector <= background selector
 						{
 							dehighlightSetting(currLine, colortext[1]);
 							--currLine;

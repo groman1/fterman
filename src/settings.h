@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-#define option_t uint8_t
+typedef uint8_t option_t;
+
+#define OPTIONSCOUNT 28
 
 struct config_s
 {
@@ -29,6 +31,7 @@ struct config_s
 	option_t showsize;
 	option_t shortsize;
 	option_t searchtype;
+	option_t dialog;
 };
 
 struct config_s loadConfig(uint8_t forceRegen);

@@ -14,7 +14,7 @@ Using non-ASCII symbols is currently unsupported and is underfined behaviour.
 - - Useful options (show/hide file size, use dynamic/static search, etc.)
 - - Customizable colors for all types of entries
 - Symlink destinations are shown next to the symlinks
-- Broken symlinks have their own color
+- Dangling symlinks have their own color
 - An option to open a path passed as argument
 # Notes
 - Modifying the config manually is generally not recommended. However is you wish to do so, you can see src/rawtui.c for non-standard keycodes.
