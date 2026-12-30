@@ -590,7 +590,7 @@ struct config_s openSettings()
 					}
 					case 24: // foreground
 					{
-						char *str = getXMLString(22+currentrytype);
+						char *str = getXMLString(23+currentrytype);
 						str[0] -= 8*(str[0]==55);
 						++str[0];
 						updatecolorpair(currentrytype+1);
@@ -599,7 +599,7 @@ struct config_s openSettings()
 					}
 					case 25: // background
 					{
-						char *str = getXMLString(22+currentrytype);
+						char *str = getXMLString(23+currentrytype);
 						str[1] -= 8*(str[1]==55);
 						++str[1];
 						updatecolorpair(currentrytype+1);
@@ -632,7 +632,7 @@ struct config_s openSettings()
 					}
 					case 24: // foreground
 					{
-						char *str = getXMLString(22+currentrytype);
+						char *str = getXMLString(23+currentrytype);
 						if (str[0]==48) str[0] = 56;
 						--str[0];
 						updatecolorpair(currentrytype+1);
@@ -641,7 +641,7 @@ struct config_s openSettings()
 					}
 					case 25: // background
 					{
-						char *str = getXMLString(22+currentrytype);
+						char *str = getXMLString(23+currentrytype);
 						if (str[1]==48) str[1] = 56;
 						--str[1];
 						updatecolorpair(currentrytype+1);
@@ -654,7 +654,7 @@ struct config_s openSettings()
 			}
 			case 189: //down
 			{	
-				if (currLine<24)
+				if (currLine<25)
 				{
 					switch (currLine)
 					{
